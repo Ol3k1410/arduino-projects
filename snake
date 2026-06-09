@@ -1,0 +1,196 @@
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
+
+bool gameOver = false;
+
+int repet = 80;
+
+int heig = SCREEN_HEIGHT / 2;
+int widt = SCREEN_WIDTH / 2;
+
+int dir = 0; // 0-gora, 1-prawo, 2-dol, 3-lewo
+
+// ===== SNAKE =====
+const int MAX_SNAKE = 100;
+
+int snakeX[MAX_SNAKE];
+int snakeY[MAX_SNAKE];
+
+int snakeLen = 3;
+
+// ===== FRUIT =====
+int fruitX = 30;
+int fruitY = 20;
+
+// ===== TIME =====
+unsigned long lastTime = 0;
+
+// ===== BUTTONS =====
+bool leftBut = false;
+bool righBut = false;
+
+bool prevLeftBut = HIGH;
+bool prevRighBut = HIGH;
+
+void setup() {
+
+  pinMode(11, INPUT_PULLUP);
+  pinMode(12, INPUT_PULLUP);
+
+  display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  display.clearDisplay();
+
+  randomSeed(millis());
+
+  for (int i = 0; i < snakeLen; i++) {
+    snakeX[i] = widt - i;
+    snakeY[i] = heig;
+  }
+
+  fruitX = random(2, SCREEN_WIDTH - 2);
+  fruitY = random(2, SCREEN_HEIGHT - 2);
+
+  display.display();
+}
+
+void displSnake(int siz) {
+
+  display.clearDisplay();
+
+  // owoc
+  display.fillRect(fruitX, fruitY, 2, 2, SSD1306_WHITE);
+
+  // waz
+  for (int i = 0; i < snakeLen; i++) {
+    display.fillRect(snakeX[i], snakeY[i], siz, siz, SSD1306_WHITE);
+  }
+
+  display.display();
+}
+
+int changeDir(int dire, bool change) {
+
+  if (change)
+    dire = (dire + 1) % 4;
+  else
+    dire = (dire + 3) % 4;
+
+  return dire;
+}
+
+void goSnake() {
+
+  // przesun ogon
+  for (int i = snakeLen - 1; i > 0; i--) {
+    snakeX[i] = snakeX[i - 1];
+    snakeY[i] = snakeY[i - 1];
+  }
+
+  // ruch glowy
+  switch (dir) {
+
+    case 0:
+      heig--;
+      break;
+
+    case 1:
+      widt++;
+      break;
+
+    case 2:
+      heig++;
+      break;
+
+    case 3:
+      widt--;
+      break;
+  }
+
+  snakeX[0] = widt;
+  snakeY[0] = heig;
+
+  // zjedzenie owocu
+  if (abs(widt - fruitX) < 2 && abs(heig - fruitY) < 2) {
+
+    if (snakeLen < MAX_SNAKE)
+      snakeLen++;
+
+    fruitX = random(2, SCREEN_WIDTH - 2);
+    fruitY = random(2, SCREEN_HEIGHT - 2);
+  }
+
+  // kolizja ze sciana
+  if (heig >= SCREEN_HEIGHT || heig < 0)
+    gameOver = true;
+
+  if (widt >= SCREEN_WIDTH || widt < 0)
+    gameOver = true;
+
+  // kolizja z ogonem
+  for (int i = 1; i < snakeLen; i++) {
+
+    if (snakeX[i] == widt &&
+        snakeY[i] == heig) {
+
+      gameOver = true;
+      break;
+    }
+  }
+
+  if (!gameOver)
+    displSnake(2);
+}
+
+void loop() {
+
+  if (millis() - lastTime > repet) {
+
+    lastTime = millis();
+    goSnake();
+  }
+
+  leftBut = digitalRead(11);
+  righBut = digitalRead(12);
+
+  // lewy przycisk - tylko nowe nacisniecie
+  if (prevLeftBut == HIGH && leftBut == LOW) {
+    dir = changeDir(dir, false);
+  }
+
+  // prawy przycisk - tylko nowe nacisniecie
+  if (prevRighBut == HIGH && righBut == LOW) {
+    dir = changeDir(dir, true);
+  }
+
+  prevLeftBut = leftBut;
+  prevRighBut = righBut;
+
+  if (gameOver) {
+
+    display.clearDisplay();
+
+    delay(1000);
+
+    heig = SCREEN_HEIGHT / 2;
+    widt = SCREEN_WIDTH / 2;
+
+    snakeLen = 3;
+    dir = 0;
+
+    for (int i = 0; i < snakeLen; i++) {
+      snakeX[i] = widt - i;
+      snakeY[i] = heig;
+    }
+
+    fruitX = random(2, SCREEN_WIDTH - 2);
+    fruitY = random(2, SCREEN_HEIGHT - 2);
+
+    gameOver = false;
+  }
+}
